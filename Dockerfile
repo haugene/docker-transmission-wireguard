@@ -35,7 +35,7 @@ RUN apt-get update && apt-get install -y \
     dumb-init python3 \
     tzdata dnsutils iputils-ping ufw iproute2 \
     openssh-client git jq curl wget unrar unzip bc \
-    wireguard nginx \
+    wireguard nginx natpmpc \
     && rm -rf /tmp/* /var/tmp/* /var/lib/apt/lists/* \
     && useradd -u 911 -U -d /config -s /bin/false abc \
     && usermod -G users abc
@@ -49,17 +49,29 @@ ADD nginx_server.conf /opt/nginx/server.conf
 ADD transmission-default-settings.json /opt/transmission/default-settings.json
 ADD updateSettings.py /opt/transmission/
 ADD userSetup.sh /opt/transmission/
+ADD healthcheck.sh /etc/scripts/healthcheck.sh
+ADD selfheal.sh /etc/scripts/selfheal.sh
 
 # Set some environment variables needed in various scripts
 ENV TRANSMISSION_HOME=/config/transmission-home \
     TRANSMISSION_DOWNLOAD_DIR=/data/completed \
     TRANSMISSION_INCOMPLETE_DIR=/data/incomplete \
+    TRANSMISSION_INCOMPLETE_DIR_ENABLED=true \
     TRANSMISSION_WATCH_DIR=/data/watch \
+    TRANSMISSION_WATCH_DIR_ENABLED=true \
     GLOBAL_APPLY_PERMISSIONS=true \
-    TRANSMISSION_UMASK=2
+    TRANSMISSION_UMASK=002 \
+    TRANSMISSION_BIND_ADDRESS_IPV4=0.0.0.0 \
+    TRANSMISSION_PORT_FORWARDING_ENABLED=false \
+    TRANSMISSION_RPC_WHITELIST_ENABLED=false
+
+HEALTHCHECK --interval=1m --timeout=30s --start-period=30s --retries=3 CMD /etc/scripts/healthcheck.sh
 
 # Get base_revision passed as a build argument and set it as env var
 ARG REVISION
 ENV REVISION=${REVISION:-""}
+
+# Compatibility with https://hub.docker.com/r/willfarrell/autoheal/
+LABEL autoheal=true
 
 CMD ["dumb-init", "/opt/wireguard/start.sh"]
